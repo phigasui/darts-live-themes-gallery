@@ -46,12 +46,12 @@ for row in SQLite.DBInterface.execute(db, get_users_query)
     end
 
     for node in findall("//li[@class='player']/a", doc.root)
-        user_id = match(r"u=(.*)", node["href"])[1]
+        friend_id = match(r"u=(.*)", node["href"])[1]
 
-        (SQLite.DBInterface.execute(db, existing_check_query, [user_id]) |> isempty) || continue
+        (SQLite.DBInterface.execute(db, existing_check_query, [friend_id]) |> isempty) || continue
 
-        SQLite.DBInterface.execute(db, insert_user_query, [user_id])
-        println("$user_id")
+        SQLite.DBInterface.execute(db, insert_user_query, [friend_id])
+        println("$friend_id")
     end
 
     SQLite.DBInterface.execute(db, check_user_friends_query, [user_id])

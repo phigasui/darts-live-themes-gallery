@@ -12,6 +12,11 @@ USER_THEMES_URI = "/t/coinstore/theme/theme_favorite_opponent.jsp?card_id="
 THEME_URI = "/t/coinstore/theme/theme_buy_confirm.jsp?set_id="
 IMAGE_DIR = "images"
 DB_FILE_NAME = "DartsLive.sqlite"
+# 英数字・"_"・"-" で始まり、英数字・"."・"_"・"-" のみ（"." や ".." を弾く）
+SAFE_IMAGE_NAME = r"^[A-Za-z0-9_-][A-Za-z0-9._-]*\z"
+
+# 初回は images/ が存在しないため作成する
+mkpath(IMAGE_DIR)
 
 db = SQLite.DB(DB_FILE_NAME)
 
@@ -41,14 +46,22 @@ for row in SQLite.DBInterface.execute(db, get_users_query)
         (SQLite.DBInterface.execute(db, existing_check_query, [theme_id]) |> isempty) || continue
 
         image_path = findfirst("img", node)["src"]
+        # クエリ文字列・フラグメントは落としてから basename を取る
+        image_name = basename(split(image_path, r"[?#]")[1])
+
+        # サーバー由来のファイル名をそのままパスに使わない（パストラバーサル対策）
+        if !occursin(SAFE_IMAGE_NAME, image_name)
+            @warn "unsafe image file name, skipped" theme_id image_name
+            continue
+        end
+
         image_url = "$HOST$image_path"
         response = HTTP.request("GET", image_url, cookies=true)
-        image_name = split(image_path, "/")[end]
 
         price = findfirst("div/div[@class='price']", node) |> nodecontent
         name = findfirst("div/div[@class='themeName']", node) |> nodecontent
 
-        open("$IMAGE_DIR/$image_name", "w") do image_io
+        open(joinpath(IMAGE_DIR, image_name), "w") do image_io
             write(image_io, response.body)
         end
 
